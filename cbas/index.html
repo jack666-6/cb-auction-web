@@ -137,6 +137,7 @@ td.dim { color: var(--text-3); }
   <section class="card">
     <div class="chart-head">
       <h2>全市場權利金支出熱度</h2>
+      <label class="ctl">範圍 <select id="mscope"><option value="old">排除新掛牌 CB（30 日內）</option><option value="all">全部 CB</option></select></label>
       <label class="ctl">看 <select id="msmooth"><option value="1">當日</option><option value="5" selected>近 5 日平均</option><option value="20">近 20 日平均</option></select></label>
       <label class="ctl">跟 <select id="mlook"><option value="0" selected>2024 年起全部歷史</option><option value="250">近 1 年</option><option value="120">近半年</option></select> 比</label>
     </div>
@@ -150,7 +151,7 @@ td.dim { color: var(--text-3); }
       <span><i class="ln" style="background:var(--mark)"></i>選定日期</span>
     </div>
     <div id="mchart"></div>
-    <p class="note">權利金支出 = 拆解張數 × 權利金 × 1,000，是拆解者（選擇權買方）當天真正拿出來的現金，等於「拆解金額 × 權利金」，所以會同時反映拆得多不多、權利金貴不貴。拆解金額 = 被拆解的 CB 面額（1 張 = 10 萬）。百分位 = 這個數字比比較期間裡百分之幾的日子高（P80 = 比 8 成的日子高）；冷 &lt;P20、偏冷 P20–40、正常 P40–60、偏熱 P60–80、過熱 ≥P80。只跟選定日期以前的歷史比。點圖上任一天，卡片和下方篩選都會跳到那天。</p>
+    <p class="note">權利金支出 = 拆解張數 × 權利金 × 1,000，是拆解者（選擇權買方）當天真正拿出來的現金，等於「拆解金額 × 權利金」，所以會同時反映拆得多不多、權利金貴不貴。拆解金額 = 被拆解的 CB 面額（1 張 = 10 萬）。<b>排除新掛牌</b> = 不算掛牌 30 個交易日內的 CB：新 CB 掛牌初期常有少數大單承接拆解（例如 2026/11 的華邦電四、大聯大四），會把市場數字灌大，看情緒建議用這個；固定收益端只有全市場合計，排除時不顯示。百分位 = 這個數字比比較期間裡百分之幾的日子高（P80 = 比 8 成的日子高）；冷 &lt;P20、偏冷 P20–40、正常 P40–60、偏熱 P60–80、過熱 ≥P80。只跟選定日期以前的歷史比。點圖上任一天，卡片和下方篩選都會跳到那天。</p>
     <details class="mdetails">
       <summary>全部每日資料表</summary>
       <button class="btn" id="mcsv">下載 CSV</button>
@@ -426,11 +427,18 @@ function renderChart() {
 }
 
 // ---- 全市場拆解熱度 ----
-const M = D.mkt;
-M.amt = M.lots.map(v => v / 1000);                                        // 名目本金（億）：1 張 = 10 萬
-M.pamt = M.lots.map((v, j) => M.pw[j] == null ? null : M.pw[j] * v / 1e5); // 權利金支出（億）
-M.per = M.lots.map((v, j) => v && M.n[j] ? v / M.n[j] : null);
-const mState = { k: 5, look: 0 };
+function prepMkt(src) {
+  const M = { ...src };
+  M.amt = M.lots.map(v => v / 1000);                                        // 名目本金（億）：1 張 = 10 萬
+  M.pamt = M.lots.map((v, j) => M.pw[j] == null ? null : M.pw[j] * v / 1e5); // 權利金支出（億）
+  M.per = M.lots.map((v, j) => v && M.n[j] ? v / M.n[j] : null);
+  M.asw = M.asw || M.lots.map(() => null);                                  // 固定收益端只有全市場合計
+  return M;
+}
+// all = 全部 CB；old = 排除掛牌 newDays 個交易日內的新 CB（新 CB 掛牌初期的大量承接拆解會灌水）
+const MK = { all: prepMkt(D.mkt), old: prepMkt(D.mktOld) };
+const mState = { k: 5, look: 0, scope: 'old' };
+let M = MK[mState.scope];
 const HEAT = ['冷', '偏冷', '正常', '偏熱', '過熱'];
 const MIN_HIST = 60;  // 比較的歷史少於 60 天就不算百分位
 const METRICS = [
@@ -443,7 +451,8 @@ const METRICS = [
 // N 日平滑：金額取平均；權利金、溢價率依張數加權
 const rollCache = {};
 function roll(k) {
-  if (rollCache[k]) return rollCache[k];
+  const ck = mState.scope + k;
+  if (rollCache[ck]) return rollCache[ck];
   const n = D.dates.length, out = { amt: [], pamt: [], pw: [], conv: [] };
   for (let j = 0; j < n; j++) {
     if (j < k - 1) { for (const a of Object.values(out)) a.push(null); continue; }
@@ -456,7 +465,7 @@ function roll(k) {
     out.amt.push(s.amt / k); out.pamt.push(s.pamt / k);
     out.pw.push(s.pwD ? s.pwN / s.pwD : null); out.conv.push(s.cvD ? s.cvN / s.cvD : null);
   }
-  return rollCache[k] = out;
+  return rollCache[ck] = out;
 }
 
 // 第 j 天的值，在「到第 j 天為止」的比較期間裡排第幾百分位；順便給 20/50/80 分位畫區間
@@ -471,6 +480,7 @@ function pctile(arr, j) {
 const heatIdx = p => Math.min(4, Math.floor(p / 20));
 const heatTag = p => p == null ? '<span class="heat">歷史不足</span>' : `<span class="heat h${heatIdx(p)}">${HEAT[heatIdx(p)]}</span>`;
 const kName = () => mState.k === 1 ? '當日' : `近 ${mState.k} 日平均`;
+const scopeName = () => mState.scope === 'old' ? `排除掛牌 ${D.newDays} 日內的新 CB` : '全部 CB（含新掛牌）';
 const lookName = () => mState.look ? { 250: '近 1 年', 120: '近半年' }[mState.look] : '2024 年起全部歷史';
 const mchart = echarts.init($('mchart'));
 window.addEventListener('resize', () => mchart.resize());
@@ -501,7 +511,7 @@ function renderMarket() {
     else if (pa < 40 && pp < 40) mood += '　→ 拆得少、權利金也便宜';
     mood += '</span>';
   }
-  $('mood').innerHTML = mood + (P.pamt ? `<br><span style="color:var(--text-3);font-size:13px">${kName()}，跟${lookName()}（${P.pamt.n} 天）比</span>` : '');
+  $('mood').innerHTML = mood + (P.pamt ? `<br><span style="color:var(--text-3);font-size:13px">${scopeName()}　｜　${kName()}，跟${lookName()}（${P.pamt.n} 天）比</span>` : '');
 
   $('tiles').innerHTML = METRICS.map((m, i) => {
     const v = R[m.key][j], p = P[m.key], today = M[m.key][j];
@@ -586,14 +596,20 @@ function setDate(d) {
   state.date = d; $('date').value = d; refresh();
 }
 
-function initMarket() {
+function renderMTable() {
   $('mtbody').innerHTML = D.dates.map((_, j) => j).reverse().map(j =>
-    `<tr data-d="${D.dates[j]}">${mRow(j).map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
+    `<tr data-d="${D.dates[j]}" class="${D.dates[j] === state.date ? 'active' : ''}">${mRow(j).map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
+}
+
+function initMarket() {
+  $('mscope').value = mState.scope;
+  renderMTable();
+  $('mscope').onchange = e => { mState.scope = e.target.value; M = MK[mState.scope]; renderMTable(); renderMarket(); };
   $('mtbody').onclick = e => { const d = e.target.closest('tr')?.dataset.d; if (d) setDate(d); };
   $('msmooth').onchange = e => { mState.k = +e.target.value; renderMarket(); };
   $('mlook').onchange = e => { mState.look = +e.target.value; renderMarket(); };
   mchart.getZr().on('click', e => {
-    const g = mchart.containPixel({ gridIndex: 0 }, [e.offsetX, e.offsetY]) ? 0 : mchart.containPixel({ gridIndex: 1 }, [e.offsetX, e.offsetY]) ? 1 : -1;
+    const g = [0, 1, 2].find(i => mchart.containPixel({ gridIndex: i }, [e.offsetX, e.offsetY])) ?? -1;
     if (g < 0) return;
     const [x] = mchart.convertFromPixel({ gridIndex: g }, [e.offsetX, e.offsetY]);
     if (D.dates[Math.round(x)]) setDate(D.dates[Math.round(x)]);
@@ -603,7 +619,7 @@ function initMarket() {
     const r2 = x => x == null ? '' : Math.round(x * 100) / 100;
     const lines = D.dates.map((d, j) => [d, r2(M.amt[j]), r2(M.pamt[j]), M.lots[j], M.n[j], r2(M.per[j]), M.cbs[j], r2(M.pw[j]), r2(M.conv[j]), M.asw[j] ?? ''].join(','));
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `CBAS全市場每日拆解_${D.dates[0]}_${D.asof}.csv` });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `CBAS全市場每日拆解_${mState.scope === 'old' ? '排除新掛牌_' : ''}${D.dates[0]}_${D.asof}.csv` });
     a.click(); URL.revokeObjectURL(a.href);
   };
 }
