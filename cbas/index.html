@@ -18,7 +18,8 @@
   --up: #e34948;          /* 台股慣例：漲紅 */
   --down: #008300;        /* 跌綠 */
   --line: #2a78d6;        /* 溢價率 */
-  --line2: #1a8a6e;       /* 市場：轉換溢價率 */
+  --band: #dcdad3;        /* 歷史正常區間 */
+  --cold: #2a78d6; --cool: #8fb6e8; --warm: #f2a582; --hot: #eb6834;  /* 熱度：冷→熱 */
   --bar: #b9c3cf;         /* 一般拆解量 */
   --hit: #eb6834;         /* 符合篩選的拆解量 */
   --avg: #52514e;         /* 均量線 */
@@ -31,7 +32,7 @@
     color-scheme: dark;
     --bg: #121211; --surface: #1a1a19; --border: #2e2e2c;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
-    --up: #e66767; --down: #2fa84f; --line: #3987e5; --line2: #3fb48f;
+    --up: #e66767; --down: #2fa84f; --line: #3987e5; --band: #3a3a37; --cold: #3987e5; --cool: #2f5a8f; --warm: #a4573a; --hot: #d95926;
     --bar: #4a5260; --hit: #d95926; --avg: #c3c2b7; --mark: #9085e9;
     --row-hover: #232322; --row-active: #1f2a3d;
   }
@@ -40,7 +41,7 @@
   color-scheme: dark;
   --bg: #121211; --surface: #1a1a19; --border: #2e2e2c;
   --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
-  --up: #e66767; --down: #2fa84f; --line: #3987e5; --line2: #3fb48f;
+  --up: #e66767; --down: #2fa84f; --line: #3987e5; --band: #3a3a37; --cold: #3987e5; --cool: #2f5a8f; --warm: #a4573a; --hot: #d95926;
   --bar: #4a5260; --hit: #d95926; --avg: #c3c2b7; --mark: #9085e9;
   --row-hover: #232322; --row-active: #1f2a3d;
 }
@@ -86,8 +87,30 @@ td.dim { color: var(--text-3); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .legend i.ln { height: 2px; vertical-align: 3px; }
 #chart { width: 100%; height: 660px; }
-#mchart { width: 100%; height: 480px; }
-.mtable { max-height: 380px; overflow: auto; margin-top: 12px; border-top: 1px solid var(--border); }
+#mchart { width: 100%; height: 440px; }
+.ctl { color: var(--text-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.mood { margin: 6px 0 14px; font-size: 15px; color: var(--text-2); }
+.mood b { color: var(--text); font-size: 18px; }
+.mood { line-height: 1.7; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .tiles { grid-template-columns: 1fr; } }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.tile .k { color: var(--text-2); font-size: 13px; }
+.tile .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.tile .u { font-size: 12px; font-weight: 400; color: var(--text-3); margin-left: 4px; }
+.tile .p { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.tile .sub { font-size: 12px; color: var(--text-3); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.heat { display: inline-block; font-size: 12px; font-weight: 600; color: var(--text); padding: 0 7px; border-radius: 4px; margin-left: 4px; border: 1.5px solid var(--border); }
+.heat.h0 { border-color: var(--cold); } .heat.h1 { border-color: var(--cool); }
+.heat.h3 { border-color: var(--warm); } .heat.h4 { border-color: var(--hot); }
+.track { position: relative; height: 8px; border-radius: 4px; margin: 10px 0 3px;
+  background: linear-gradient(90deg, var(--cold) 0 20%, var(--cool) 20% 40%, var(--band) 40% 60%, var(--warm) 60% 80%, var(--hot) 80% 100%); }
+.track i { position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 2px; background: var(--text); transform: translateX(-50%); box-shadow: 0 0 0 2px var(--surface); }
+.scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); }
+.mdetails { margin-top: 12px; }
+.mdetails summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin-bottom: 8px; }
+.mtable { max-height: 380px; overflow: auto; margin-top: 8px; border-top: 1px solid var(--border); }
 .mtable td:first-child, .mtable th:first-child { text-align: left; }
 .mtable td:nth-child(2), .mtable th:nth-child(2) { text-align: right; }
 .btn { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
@@ -95,7 +118,7 @@ td.dim { color: var(--text-3); }
 .note { color: var(--text-3); font-size: 12px; margin-top: 8px; }
 @media (max-width: 640px) {
   #chart { height: 560px; }
-  #mchart { height: 420px; }
+  #mchart { height: 400px; }
   .count { margin-left: 0; }
 }
 </style>
@@ -109,25 +132,31 @@ td.dim { color: var(--text-3); }
 
   <section class="card">
     <div class="chart-head">
-      <h2>全市場每日拆解</h2>
-      <button class="btn" id="mcsv">下載全部每日資料 CSV</button>
+      <h2>全市場拆解熱度</h2>
+      <label class="ctl">看 <select id="msmooth"><option value="1">當日</option><option value="5" selected>近 5 日平均</option><option value="20">近 20 日平均</option></select></label>
+      <label class="ctl">跟 <select id="mlook"><option value="0" selected>2024 年起全部歷史</option><option value="250">近 1 年</option><option value="120">近半年</option></select> 比</label>
     </div>
-    <div class="stats" id="mstats"></div>
-    <div class="legend">
-      <span><i class="ln" style="background:var(--line)"></i>權利金加權平均</span>
-      <span><i class="ln" style="background:var(--line2)"></i>被拆解 CB 轉換溢價率（加權）</span>
-      <span><i style="background:var(--bar)"></i>拆解張數</span>
-      <span><i class="ln" style="background:var(--avg)"></i>20日均量</span>
-      <span><i class="ln" style="background:var(--mark)"></i>篩選日期</span>
+    <p class="mood" id="mood"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="legend" style="margin-top:14px">
+      <span><i style="background:var(--bar)"></i>當日</span>
+      <span><i class="ln" style="background:var(--line)"></i><span id="mLineName">近 5 日平均</span></span>
+      <span><i style="background:var(--band)"></i>歷史 20%–80% 區間（中間 6 成的日子）</span>
+      <span><i class="ln" style="background:var(--text-3)"></i>歷史中位數</span>
+      <span><i class="ln" style="background:var(--mark)"></i>選定日期</span>
     </div>
     <div id="mchart"></div>
-    <div class="mtable">
-      <table>
-        <thead><tr><th>日期</th><th>拆解張數</th><th>拆解筆數</th><th>每筆均張</th><th>拆解檔數</th><th>權利金加權平均</th><th>轉換溢價率(加權)</th><th>固定收益端張數</th></tr></thead>
-        <tbody id="mtbody"></tbody>
-      </table>
-    </div>
-    <p class="note">權利金加權平均 = 當天所有拆解的權利金（每 100 元面額），依張數加權。轉換溢價率(加權) = 當天被拆解 CB 的收盤轉換溢價率，依拆解張數加權；CB 當天沒有成交的不算。點圖或表格裡的日期，下方篩選會跳到那天。</p>
+    <p class="note">拆解金額 = 當天 CBAS 拆解的 CB 面額（1 張 = 10 萬）。買方付出權利金 = 拆解張數 × 權利金 × 1,000，是買方真正拿出來的錢。百分位 = 這個數字比比較期間裡百分之幾的日子高（P80 = 比 8 成的日子高）；冷 &lt;P20、偏冷 P20–40、正常 P40–60、偏熱 P60–80、過熱 ≥P80。只跟選定日期以前的歷史比。點圖上任一天，卡片和下方篩選都會跳到那天。</p>
+    <details class="mdetails">
+      <summary>全部每日資料表</summary>
+      <button class="btn" id="mcsv">下載 CSV</button>
+      <div class="mtable">
+        <table>
+          <thead><tr><th>日期</th><th>拆解金額(億)</th><th>權利金支出(億)</th><th>拆解張數</th><th>拆解筆數</th><th>每筆均張</th><th>拆解檔數</th><th>權利金加權平均</th><th>轉換溢價率(加權)</th><th>固定收益端張數</th></tr></thead>
+          <tbody id="mtbody"></tbody>
+        </table>
+      </div>
+    </details>
   </section>
 
   <section class="card">
@@ -392,79 +421,145 @@ function renderChart() {
   }, true);
 }
 
-// ---- 全市場每日 ----
+// ---- 全市場拆解熱度 ----
 const M = D.mkt;
+M.amt = M.lots.map(v => v / 1000);                                        // 名目本金（億）：1 張 = 10 萬
+M.pamt = M.lots.map((v, j) => M.pw[j] == null ? null : M.pw[j] * v / 1e5); // 權利金支出（億）
 M.per = M.lots.map((v, j) => v && M.n[j] ? v / M.n[j] : null);
-M.avg20 = M.lots.map((_, j) => j < 20 ? null : M.lots.slice(j - 20, j).reduce((a, b) => a + b, 0) / 20);
+const mState = { k: 5, look: 0 };
+const HEAT = ['冷', '偏冷', '正常', '偏熱', '過熱'];
+const MIN_HIST = 60;  // 比較的歷史少於 60 天就不算百分位
+const METRICS = [
+  { key: 'amt', label: '拆解金額', unit: '億 / 日', nd: 1 },
+  { key: 'pamt', label: '買方付出權利金', unit: '億 / 日', nd: 2 },
+  { key: 'pw', label: '權利金加權平均', unit: '元 / 每 100 元面額', nd: 2 },
+  { key: 'conv', label: '被拆解 CB 轉換溢價率', unit: '%', nd: 1 },
+];
+
+// N 日平滑：金額取平均；權利金、溢價率依張數加權
+const rollCache = {};
+function roll(k) {
+  if (rollCache[k]) return rollCache[k];
+  const n = D.dates.length, out = { amt: [], pamt: [], pw: [], conv: [] };
+  for (let j = 0; j < n; j++) {
+    if (j < k - 1) { for (const a of Object.values(out)) a.push(null); continue; }
+    let s = { amt: 0, pamt: 0, pwN: 0, pwD: 0, cvN: 0, cvD: 0 };
+    for (let i = j - k + 1; i <= j; i++) {
+      s.amt += M.amt[i]; s.pamt += M.pamt[i] || 0;
+      if (M.pw[i] != null) { s.pwN += M.pw[i] * M.lots[i]; s.pwD += M.lots[i]; }
+      if (M.conv[i] != null) { s.cvN += M.conv[i] * M.lots[i]; s.cvD += M.lots[i]; }
+    }
+    out.amt.push(s.amt / k); out.pamt.push(s.pamt / k);
+    out.pw.push(s.pwD ? s.pwN / s.pwD : null); out.conv.push(s.cvD ? s.cvN / s.cvD : null);
+  }
+  return rollCache[k] = out;
+}
+
+// 第 j 天的值，在「到第 j 天為止」的比較期間裡排第幾百分位；順便給 20/50/80 分位畫區間
+function pctile(arr, j) {
+  const from = mState.look ? Math.max(0, j - mState.look + 1) : 0;
+  const vals = arr.slice(from, j + 1).filter(v => v != null).sort((a, b) => a - b);
+  if (arr[j] == null || vals.length < MIN_HIST) return null;
+  let below = 0; while (below < vals.length && vals[below] <= arr[j]) below++;
+  const q = f => vals[Math.min(vals.length - 1, Math.floor(f * (vals.length - 1)))];
+  return { p: below / vals.length * 100, p20: q(0.2), p50: q(0.5), p80: q(0.8), n: vals.length };
+}
+const heatIdx = p => Math.min(4, Math.floor(p / 20));
+const heatTag = p => p == null ? '<span class="heat">歷史不足</span>' : `<span class="heat h${heatIdx(p)}">${HEAT[heatIdx(p)]}</span>`;
+const kName = () => mState.k === 1 ? '當日' : `近 ${mState.k} 日平均`;
+const lookName = () => mState.look ? { 250: '近 1 年', 120: '近半年' }[mState.look] : '2024 年起全部歷史';
 const mchart = echarts.init($('mchart'));
 window.addEventListener('resize', () => mchart.resize());
 
 function mRow(j) {
-  return [D.dates[j], fmt(M.lots[j], 0), fmt(M.n[j], 0), fmt(M.per[j], 1), fmt(M.cbs[j], 0),
+  return [D.dates[j], fmt(M.amt[j], 1), fmt(M.pamt[j]), fmt(M.lots[j], 0), fmt(M.n[j], 0), fmt(M.per[j], 1), fmt(M.cbs[j], 0),
           fmt(M.pw[j]), M.conv[j] == null ? '—' : fmt(M.conv[j]) + '%', fmt(M.asw[j], 0)];
 }
 
 function renderMarket() {
   const j = D.dates.indexOf(state.date);
-  $('mstats').innerHTML = j < 0 ? '' : [
-    ['日期', D.dates[j]], ['拆解', fmt(M.lots[j], 0) + ' 張'], ['筆數', fmt(M.n[j], 0)], ['每筆均張', fmt(M.per[j], 1)],
-    ['檔數', fmt(M.cbs[j], 0)], ['權利金加權', fmt(M.pw[j])], ['轉換溢價率', M.conv[j] == null ? '—' : fmt(M.conv[j]) + '%'],
-    ['20日均量', fmt(M.avg20[j], 0)],
-  ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+  if (j < 0) return;
+  const R = roll(mState.k);
+  const P = Object.fromEntries(METRICS.map(m => [m.key, pctile(R[m.key], j)]));
+  $('mLineName').textContent = kName();
+
+  // 一句話總結：資金量（拆解金額）和價格（權利金）分開講，兩者方向相反時特別標出來（平均會把訊號抵銷掉）
+  const pa = P.amt?.p, pp = P.pw?.p;
+  const tag = p => `<b>${HEAT[heatIdx(p)]}</b>（P${Math.round(p)}）`;
+  let mood = pa == null || pp == null ? `${state.date}：比較的歷史不足 ${MIN_HIST} 天，無法判斷` :
+    `${state.date}　資金量 ${tag(pa)}　權利金 ${tag(pp)}`;
+  if (pa != null && pp != null) {
+    if (pa >= 60 && pp >= 60) mood += '　→ 資金多、也願意付高權利金，拆解情緒熱';
+    else if (pa < 40 && pp < 40) mood += '　→ 資金少、權利金也低，拆解情緒冷';
+    else if (pa >= 60 && pp < 40) mood += '　→ 量大價低：拆解的錢多，但每 100 元面額付的權利金比歷史低';
+    else if (pa < 40 && pp >= 60) mood += '　→ 量少價高：拆解的錢少，但權利金比歷史高';
+  }
+  $('mood').innerHTML = mood + (P.amt ? `<br><span style="color:var(--text-3);font-size:13px">${kName()}，跟${lookName()}（${P.amt.n} 天）比</span>` : '');
+
+  $('tiles').innerHTML = METRICS.map(m => {
+    const v = R[m.key][j], p = P[m.key], today = M[m.key][j];
+    return `<div class="tile">
+      <div class="k">${m.label}<span style="color:var(--text-3)">（${kName()}）</span></div>
+      <div class="v">${fmt(v, m.nd)}<span class="u">${m.unit}</span></div>
+      <div class="p">${p == null ? '' : `歷史第 <b>${Math.round(p.p)}</b> 百分位`}${heatTag(p?.p)}</div>
+      <div class="track">${p == null ? '' : `<i style="left:${p.p}%"></i>`}</div>
+      <div class="scale"><span>冷</span><span>正常</span><span>熱</span></div>
+      <div class="sub">${p == null ? '' : `歷史中位數 ${fmt(p.p50, m.nd)}，中間 6 成落在 ${fmt(p.p20, m.nd)}–${fmt(p.p80, m.nd)}`}` +
+      `${mState.k > 1 ? `<br>當日 ${fmt(today, m.nd)}` : ''}</div>
+    </div>`;
+  }).join('');
   document.querySelectorAll('#mtbody tr').forEach(tr => tr.classList.toggle('active', tr.dataset.d === state.date));
 
-  const C = { line: css('--line'), line2: css('--line2'), bar: css('--bar'), avg: css('--avg'), mark: css('--mark'),
-              text: css('--text-2'), text3: css('--text-3'), grid: css('--border'), surface: css('--surface') };
+  // ---- 歷史圖：拆解金額、權利金加權平均，各自畫歷史 20–80% 區間與中位數 ----
+  const C = { line: css('--line'), bar: css('--bar'), band: css('--band'), mark: css('--mark'), text: css('--text-2'),
+              text3: css('--text-3'), grid: css('--border'), surface: css('--surface') };
   const axisCommon = { type: 'category', data: D.dates, boundaryGap: true, axisLine: { lineStyle: { color: C.grid } },
                        axisTick: { show: false }, axisLabel: { show: false }, splitLine: { show: false } };
-  const yCommon = { scale: true, splitNumber: 3, axisLabel: { color: C.text3, fontSize: 11 },
-                    splitLine: { lineStyle: { color: C.grid } }, axisLine: { show: false } };
-  const mark = j < 0 ? undefined : { symbol: 'none', silent: true, label: { show: false },
-                                     lineStyle: { color: C.mark, width: 1, type: 'dashed' }, data: [{ xAxis: state.date }] };
+  const yCommon = { splitNumber: 3, axisLabel: { color: C.text3, fontSize: 11 }, splitLine: { lineStyle: { color: C.grid } }, axisLine: { show: false } };
   const title = (text, top) => ({ text, left: 4, top, textStyle: { fontSize: 12, fontWeight: 600, color: C.text } });
-  const keep = mchart.getOption()?.dataZoom?.[0];  // 換日期時保留使用者的縮放範圍
+  const bandOf = p => p == null ? {} : {
+    markArea: { silent: true, itemStyle: { color: C.band, opacity: 0.55 }, data: [[{ yAxis: p.p20 }, { yAxis: p.p80 }]] },
+    markLine: { symbol: 'none', silent: true, label: { show: false }, data: [
+      { yAxis: p.p50, lineStyle: { color: C.text3, width: 1, type: 'dashed' } },
+      { xAxis: state.date, lineStyle: { color: C.mark, width: 1.5, type: 'solid' } }] },
+  };
+  const amtMax = Math.max(...R.amt.filter(v => v != null)) * (mState.k > 1 ? 1.25 : 1);
+  const keep = mchart.getOption()?.dataZoom?.[0];
+  const lineSeries = (key, xi, extra) => ({ type: 'line', xAxisIndex: xi, yAxisIndex: xi, data: R[key], showSymbol: false,
+    lineStyle: { width: 2, color: C.line }, itemStyle: { color: C.line }, z: 3, ...extra });
   mchart.setOption({
     animation: false, backgroundColor: 'transparent',
-    title: [title('權利金加權平均（每 100 元面額）', 0), title('被拆解 CB 轉換溢價率，加權 (%)', '33%'), title('全市場拆解張數', '63%')],
+    title: [title(`拆解金額（億元 / 日）`, 0), title(`權利金加權平均（元 / 每 100 元面額）`, '50%')],
     axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: C.text } },
     tooltip: {
       trigger: 'axis', axisPointer: { type: 'line' },
       backgroundColor: C.surface, borderColor: C.grid, textStyle: { color: css('--text'), fontSize: 12 },
       formatter: ps => {
-        const k = ps[0].dataIndex, v = mRow(k);
+        const k = ps[0].dataIndex, pa = pctile(R.amt, k), pw = pctile(R.pw, k);
         const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:16px"><span>${a}</span><b>${b}</b></div>`;
-        return `<div style="font-weight:600;margin-bottom:4px">${v[0]}</div>` + row('拆解', v[1] + ' 張') + row('筆數 / 每筆均張', `${v[2]} / ${v[3]}`) +
-          row('拆解檔數', v[4]) + row('20日均量', fmt(M.avg20[k], 0)) + row('權利金加權平均', v[5]) + row('轉換溢價率(加權)', v[6]) + row('固定收益端', v[7] + ' 張');
+        const pt = p => p == null ? '' : `（P${Math.round(p.p)} ${HEAT[heatIdx(p.p)]}）`;
+        return `<div style="font-weight:600;margin-bottom:4px">${D.dates[k]}</div>` +
+          row('當日拆解金額', fmt(M.amt[k], 1) + ' 億') + row(`${kName()}拆解金額`, fmt(R.amt[k], 1) + ' 億' + pt(pa)) +
+          row(`${kName()}權利金`, fmt(R.pw[k]) + pt(pw)) + row('當日權利金支出', fmt(M.pamt[k]) + ' 億') +
+          row('拆解張數 / 筆數', `${fmt(M.lots[k], 0)} / ${fmt(M.n[k], 0)}`) + row('拆解檔數', fmt(M.cbs[k], 0));
       },
     },
     grid: [
-      { left: 56, right: 16, top: 22, height: '24%' },
-      { left: 56, right: 16, top: '38%', height: '20%' },
-      { left: 56, right: 16, top: '68%', height: '20%' },
+      { left: 56, right: 16, top: 22, height: '36%' },
+      { left: 56, right: 16, top: '58%', height: '28%' },
     ],
-    xAxis: [
-      { ...axisCommon, gridIndex: 0 }, { ...axisCommon, gridIndex: 1 },
-      { ...axisCommon, gridIndex: 2, axisLabel: { show: true, color: C.text3, fontSize: 11 } },
-    ],
-    yAxis: [
-      { ...yCommon, gridIndex: 0 },
-      { ...yCommon, gridIndex: 1, axisLabel: { ...yCommon.axisLabel, formatter: '{value}%' } },
-      { ...yCommon, gridIndex: 2, scale: false, min: 0 },
-    ],
+    xAxis: [{ ...axisCommon, gridIndex: 0 }, { ...axisCommon, gridIndex: 1, axisLabel: { show: true, color: C.text3, fontSize: 11 } }],
+    yAxis: [{ ...yCommon, gridIndex: 0, min: 0, max: Math.ceil(amtMax) }, { ...yCommon, gridIndex: 1, scale: true }],
     dataZoom: [
-      { type: 'inside', xAxisIndex: [0, 1, 2], start: keep?.start ?? 0, end: keep?.end ?? 100 },
-      { type: 'slider', xAxisIndex: [0, 1, 2], start: keep?.start ?? 0, end: keep?.end ?? 100, bottom: 4, height: 18,
+      { type: 'inside', xAxisIndex: [0, 1], start: keep?.start ?? 0, end: keep?.end ?? 100 },
+      { type: 'slider', xAxisIndex: [0, 1], start: keep?.start ?? 0, end: keep?.end ?? 100, bottom: 4, height: 18,
         borderColor: C.grid, textStyle: { color: C.text3 }, labelFormatter: v => D.dates[v] },
     ],
     series: [
-      { name: '權利金加權平均', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: M.pw, showSymbol: false,
-        lineStyle: { width: 2, color: C.line }, itemStyle: { color: C.line }, markLine: mark },
-      { name: '轉換溢價率', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: M.conv, showSymbol: false,
-        lineStyle: { width: 2, color: C.line2 }, itemStyle: { color: C.line2 }, markLine: mark },
-      { name: '拆解張數', type: 'bar', xAxisIndex: 2, yAxisIndex: 2, data: M.lots, barMaxWidth: 6,
-        itemStyle: { color: C.bar }, markLine: mark },
-      { name: '20日均量', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: M.avg20, showSymbol: false,
-        lineStyle: { width: 1.5, color: C.avg }, itemStyle: { color: C.avg } },
+      { name: '當日拆解金額', type: 'bar', xAxisIndex: 0, yAxisIndex: 0, data: M.amt, barMaxWidth: 4,
+        itemStyle: { color: C.bar }, ...(mState.k === 1 ? bandOf(P.amt) : {}) },
+      ...(mState.k > 1 ? [lineSeries('amt', 0, bandOf(P.amt))] : []),
+      lineSeries('pw', 1, { ...bandOf(P.pw), lineStyle: { width: mState.k > 1 ? 2 : 1.2, color: C.line } }),
     ],
   }, true);
 }
@@ -478,14 +573,18 @@ function initMarket() {
   $('mtbody').innerHTML = D.dates.map((_, j) => j).reverse().map(j =>
     `<tr data-d="${D.dates[j]}">${mRow(j).map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
   $('mtbody').onclick = e => { const d = e.target.closest('tr')?.dataset.d; if (d) setDate(d); };
+  $('msmooth').onchange = e => { mState.k = +e.target.value; renderMarket(); };
+  $('mlook').onchange = e => { mState.look = +e.target.value; renderMarket(); };
   mchart.getZr().on('click', e => {
-    const [x] = mchart.convertFromPixel({ gridIndex: 2 }, [e.offsetX, e.offsetY]) ?? [];
-    if (x != null && D.dates[Math.round(x)]) setDate(D.dates[Math.round(x)]);
+    const g = mchart.containPixel({ gridIndex: 0 }, [e.offsetX, e.offsetY]) ? 0 : mchart.containPixel({ gridIndex: 1 }, [e.offsetX, e.offsetY]) ? 1 : -1;
+    if (g < 0) return;
+    const [x] = mchart.convertFromPixel({ gridIndex: g }, [e.offsetX, e.offsetY]);
+    if (D.dates[Math.round(x)]) setDate(D.dates[Math.round(x)]);
   });
   $('mcsv').onclick = () => {
-    const head = ['日期', '拆解張數', '拆解筆數', '每筆均張', '拆解檔數', '權利金加權平均', '轉換溢價率加權(%)', '20日均量', '固定收益端張數'];
+    const head = ['日期', '拆解金額(億)', '權利金支出(億)', '拆解張數', '拆解筆數', '每筆均張', '拆解檔數', '權利金加權平均', '轉換溢價率加權(%)', '固定收益端張數'];
     const r2 = x => x == null ? '' : Math.round(x * 100) / 100;
-    const lines = D.dates.map((d, j) => [d, M.lots[j], M.n[j], r2(M.per[j]), M.cbs[j], r2(M.pw[j]), r2(M.conv[j]), r2(M.avg20[j]), M.asw[j] ?? ''].join(','));
+    const lines = D.dates.map((d, j) => [d, r2(M.amt[j]), r2(M.pamt[j]), M.lots[j], M.n[j], r2(M.per[j]), M.cbs[j], r2(M.pw[j]), r2(M.conv[j]), M.asw[j] ?? ''].join(','));
     const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `CBAS全市場每日拆解_${D.dates[0]}_${D.asof}.csv` });
     a.click(); URL.revokeObjectURL(a.href);
