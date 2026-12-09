@@ -18,6 +18,7 @@
   --up: #e34948;          /* 台股慣例：漲紅 */
   --down: #008300;        /* 跌綠 */
   --line: #2a78d6;        /* 溢價率 */
+  --line2: #1a8a6e;       /* 市場：轉換溢價率 */
   --bar: #b9c3cf;         /* 一般拆解量 */
   --hit: #eb6834;         /* 符合篩選的拆解量 */
   --avg: #52514e;         /* 均量線 */
@@ -30,7 +31,7 @@
     color-scheme: dark;
     --bg: #121211; --surface: #1a1a19; --border: #2e2e2c;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
-    --up: #e66767; --down: #2fa84f; --line: #3987e5;
+    --up: #e66767; --down: #2fa84f; --line: #3987e5; --line2: #3fb48f;
     --bar: #4a5260; --hit: #d95926; --avg: #c3c2b7; --mark: #9085e9;
     --row-hover: #232322; --row-active: #1f2a3d;
   }
@@ -39,7 +40,7 @@
   color-scheme: dark;
   --bg: #121211; --surface: #1a1a19; --border: #2e2e2c;
   --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
-  --up: #e66767; --down: #2fa84f; --line: #3987e5;
+  --up: #e66767; --down: #2fa84f; --line: #3987e5; --line2: #3fb48f;
   --bar: #4a5260; --hit: #d95926; --avg: #c3c2b7; --mark: #9085e9;
   --row-hover: #232322; --row-active: #1f2a3d;
 }
@@ -85,9 +86,16 @@ td.dim { color: var(--text-3); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .legend i.ln { height: 2px; vertical-align: 3px; }
 #chart { width: 100%; height: 660px; }
+#mchart { width: 100%; height: 480px; }
+.mtable { max-height: 380px; overflow: auto; margin-top: 12px; border-top: 1px solid var(--border); }
+.mtable td:first-child, .mtable th:first-child { text-align: left; }
+.mtable td:nth-child(2), .mtable th:nth-child(2) { text-align: right; }
+.btn { font: inherit; font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.btn:hover { background: var(--row-hover); }
 .note { color: var(--text-3); font-size: 12px; margin-top: 8px; }
 @media (max-width: 640px) {
   #chart { height: 560px; }
+  #mchart { height: 420px; }
   .count { margin-left: 0; }
 }
 </style>
@@ -98,6 +106,29 @@ td.dim { color: var(--text-3); }
     <h1>CBAS 每日拆解</h1>
     <p id="asof"></p>
   </header>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>全市場每日拆解</h2>
+      <button class="btn" id="mcsv">下載全部每日資料 CSV</button>
+    </div>
+    <div class="stats" id="mstats"></div>
+    <div class="legend">
+      <span><i class="ln" style="background:var(--line)"></i>權利金加權平均</span>
+      <span><i class="ln" style="background:var(--line2)"></i>被拆解 CB 轉換溢價率（加權）</span>
+      <span><i style="background:var(--bar)"></i>拆解張數</span>
+      <span><i class="ln" style="background:var(--avg)"></i>20日均量</span>
+      <span><i class="ln" style="background:var(--mark)"></i>篩選日期</span>
+    </div>
+    <div id="mchart"></div>
+    <div class="mtable">
+      <table>
+        <thead><tr><th>日期</th><th>拆解張數</th><th>拆解筆數</th><th>每筆均張</th><th>拆解檔數</th><th>權利金加權平均</th><th>轉換溢價率(加權)</th><th>固定收益端張數</th></tr></thead>
+        <tbody id="mtbody"></tbody>
+      </table>
+    </div>
+    <p class="note">權利金加權平均 = 當天所有拆解的權利金（每 100 元面額），依張數加權。轉換溢價率(加權) = 當天被拆解 CB 的收盤轉換溢價率，依拆解張數加權；CB 當天沒有成交的不算。點圖或表格裡的日期，下方篩選會跳到那天。</p>
+  </section>
 
   <section class="card">
     <h2>拆解量篩選</h2>
@@ -361,6 +392,106 @@ function renderChart() {
   }, true);
 }
 
+// ---- 全市場每日 ----
+const M = D.mkt;
+M.per = M.lots.map((v, j) => v && M.n[j] ? v / M.n[j] : null);
+M.avg20 = M.lots.map((_, j) => j < 20 ? null : M.lots.slice(j - 20, j).reduce((a, b) => a + b, 0) / 20);
+const mchart = echarts.init($('mchart'));
+window.addEventListener('resize', () => mchart.resize());
+
+function mRow(j) {
+  return [D.dates[j], fmt(M.lots[j], 0), fmt(M.n[j], 0), fmt(M.per[j], 1), fmt(M.cbs[j], 0),
+          fmt(M.pw[j]), M.conv[j] == null ? '—' : fmt(M.conv[j]) + '%', fmt(M.asw[j], 0)];
+}
+
+function renderMarket() {
+  const j = D.dates.indexOf(state.date);
+  $('mstats').innerHTML = j < 0 ? '' : [
+    ['日期', D.dates[j]], ['拆解', fmt(M.lots[j], 0) + ' 張'], ['筆數', fmt(M.n[j], 0)], ['每筆均張', fmt(M.per[j], 1)],
+    ['檔數', fmt(M.cbs[j], 0)], ['權利金加權', fmt(M.pw[j])], ['轉換溢價率', M.conv[j] == null ? '—' : fmt(M.conv[j]) + '%'],
+    ['20日均量', fmt(M.avg20[j], 0)],
+  ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+  document.querySelectorAll('#mtbody tr').forEach(tr => tr.classList.toggle('active', tr.dataset.d === state.date));
+
+  const C = { line: css('--line'), line2: css('--line2'), bar: css('--bar'), avg: css('--avg'), mark: css('--mark'),
+              text: css('--text-2'), text3: css('--text-3'), grid: css('--border'), surface: css('--surface') };
+  const axisCommon = { type: 'category', data: D.dates, boundaryGap: true, axisLine: { lineStyle: { color: C.grid } },
+                       axisTick: { show: false }, axisLabel: { show: false }, splitLine: { show: false } };
+  const yCommon = { scale: true, splitNumber: 3, axisLabel: { color: C.text3, fontSize: 11 },
+                    splitLine: { lineStyle: { color: C.grid } }, axisLine: { show: false } };
+  const mark = j < 0 ? undefined : { symbol: 'none', silent: true, label: { show: false },
+                                     lineStyle: { color: C.mark, width: 1, type: 'dashed' }, data: [{ xAxis: state.date }] };
+  const title = (text, top) => ({ text, left: 4, top, textStyle: { fontSize: 12, fontWeight: 600, color: C.text } });
+  const keep = mchart.getOption()?.dataZoom?.[0];  // 換日期時保留使用者的縮放範圍
+  mchart.setOption({
+    animation: false, backgroundColor: 'transparent',
+    title: [title('權利金加權平均（每 100 元面額）', 0), title('被拆解 CB 轉換溢價率，加權 (%)', '33%'), title('全市場拆解張數', '63%')],
+    axisPointer: { link: [{ xAxisIndex: 'all' }], label: { backgroundColor: C.text } },
+    tooltip: {
+      trigger: 'axis', axisPointer: { type: 'line' },
+      backgroundColor: C.surface, borderColor: C.grid, textStyle: { color: css('--text'), fontSize: 12 },
+      formatter: ps => {
+        const k = ps[0].dataIndex, v = mRow(k);
+        const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:16px"><span>${a}</span><b>${b}</b></div>`;
+        return `<div style="font-weight:600;margin-bottom:4px">${v[0]}</div>` + row('拆解', v[1] + ' 張') + row('筆數 / 每筆均張', `${v[2]} / ${v[3]}`) +
+          row('拆解檔數', v[4]) + row('20日均量', fmt(M.avg20[k], 0)) + row('權利金加權平均', v[5]) + row('轉換溢價率(加權)', v[6]) + row('固定收益端', v[7] + ' 張');
+      },
+    },
+    grid: [
+      { left: 56, right: 16, top: 22, height: '24%' },
+      { left: 56, right: 16, top: '38%', height: '20%' },
+      { left: 56, right: 16, top: '68%', height: '20%' },
+    ],
+    xAxis: [
+      { ...axisCommon, gridIndex: 0 }, { ...axisCommon, gridIndex: 1 },
+      { ...axisCommon, gridIndex: 2, axisLabel: { show: true, color: C.text3, fontSize: 11 } },
+    ],
+    yAxis: [
+      { ...yCommon, gridIndex: 0 },
+      { ...yCommon, gridIndex: 1, axisLabel: { ...yCommon.axisLabel, formatter: '{value}%' } },
+      { ...yCommon, gridIndex: 2, scale: false, min: 0 },
+    ],
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0, 1, 2], start: keep?.start ?? 0, end: keep?.end ?? 100 },
+      { type: 'slider', xAxisIndex: [0, 1, 2], start: keep?.start ?? 0, end: keep?.end ?? 100, bottom: 4, height: 18,
+        borderColor: C.grid, textStyle: { color: C.text3 }, labelFormatter: v => D.dates[v] },
+    ],
+    series: [
+      { name: '權利金加權平均', type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: M.pw, showSymbol: false,
+        lineStyle: { width: 2, color: C.line }, itemStyle: { color: C.line }, markLine: mark },
+      { name: '轉換溢價率', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: M.conv, showSymbol: false,
+        lineStyle: { width: 2, color: C.line2 }, itemStyle: { color: C.line2 }, markLine: mark },
+      { name: '拆解張數', type: 'bar', xAxisIndex: 2, yAxisIndex: 2, data: M.lots, barMaxWidth: 6,
+        itemStyle: { color: C.bar }, markLine: mark },
+      { name: '20日均量', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: M.avg20, showSymbol: false,
+        lineStyle: { width: 1.5, color: C.avg }, itemStyle: { color: C.avg } },
+    ],
+  }, true);
+}
+
+function setDate(d) {
+  if (!D.dates.includes(d) || d === state.date) return;
+  state.date = d; $('date').value = d; refresh();
+}
+
+function initMarket() {
+  $('mtbody').innerHTML = D.dates.map((_, j) => j).reverse().map(j =>
+    `<tr data-d="${D.dates[j]}">${mRow(j).map(v => `<td>${v}</td>`).join('')}</tr>`).join('');
+  $('mtbody').onclick = e => { const d = e.target.closest('tr')?.dataset.d; if (d) setDate(d); };
+  mchart.getZr().on('click', e => {
+    const [x] = mchart.convertFromPixel({ gridIndex: 2 }, [e.offsetX, e.offsetY]) ?? [];
+    if (x != null && D.dates[Math.round(x)]) setDate(D.dates[Math.round(x)]);
+  });
+  $('mcsv').onclick = () => {
+    const head = ['日期', '拆解張數', '拆解筆數', '每筆均張', '拆解檔數', '權利金加權平均', '轉換溢價率加權(%)', '20日均量', '固定收益端張數'];
+    const r2 = x => x == null ? '' : Math.round(x * 100) / 100;
+    const lines = D.dates.map((d, j) => [d, M.lots[j], M.n[j], r2(M.per[j]), M.cbs[j], r2(M.pw[j]), r2(M.conv[j]), r2(M.avg20[j]), M.asw[j] ?? ''].join(','));
+    const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `CBAS全市場每日拆解_${D.dates[0]}_${D.asof}.csv` });
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+}
+
 // ---- 互動 ----
 function selectCb(id) {
   state.cb = id;
@@ -369,6 +500,7 @@ function selectCb(id) {
 }
 
 function refresh() {
+  renderMarket();
   const rows = renderTable();
   if (!state.cb || !D.cbs[state.cb]) state.cb = rows[0]?.id || Object.keys(D.cbs)[0];
   selectCb(state.cb);
@@ -380,6 +512,7 @@ function init() {
   $('date').innerHTML = [...D.dates].reverse().map(d => `<option>${d}</option>`).join('');
   $('cbList').innerHTML = Object.entries(D.cbs).map(([id, r]) => `<option value="${id} ${r.name}"></option>`).join('');
   $('date').onchange = e => { state.date = e.target.value; refresh(); };
+  initMarket();
   $('win').onchange = e => { state.win = +e.target.value; computeAvg(); computeSignals(); refresh(); };
   $('ratio').oninput = e => { state.ratio = +e.target.value || 0; computeSignals(); refresh(); };
   $('minLots').oninput = e => { state.minLots = +e.target.value || 0; computeSignals(); refresh(); };
@@ -418,7 +551,7 @@ function init() {
     renderTable();
   };
   $('tbody').onclick = e => { const id = e.target.closest('tr')?.dataset.id; if (id) selectCb(id); };
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderChart);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { renderChart(); renderMarket(); });
   computeAvg();
   computeSignals();
   refresh();
