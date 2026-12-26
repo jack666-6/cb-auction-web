@@ -117,7 +117,8 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
   <label data-for="prem">平價 ≥ <input type="number" id="f-par" value="100" step="5"></label>
   <label data-for="cost">成本基準
     <select id="f-base">
-      <option value="auc">競拍均價</option>
+      <option value="mkt">全市場成本（競拍均價；詢圈用發行價）</option>
+      <option value="auc">競拍均價（僅競拍）</option>
       <option value="d6">CBAS 拆解成本（第 6 日開盤）</option>
     </select>
   </label>
@@ -190,6 +191,12 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
   const state = { view: 'prem', n: 5, sort: 'dPrem', dir: 1, sel: '61876' };
   if (!D.cbs.some((c) => c.id === state.sel)) state.sel = null;
 
+  // 市場成本：競拍 CB 用競拍均價；詢圈 CB 用發行價（沒有資料的先以 100 估）
+  const ISSUE = {};
+  (D.ipo || []).forEach((x) => { if (x.issue) ISSUE[x.id] = x.issue; });
+  const mkt = (c) => c.auc ? { cost: c.auc.avg, kind: '競拍', est: false }
+    : { cost: ISSUE[c.id] || 100, kind: '詢圈', est: !ISSUE[c.id] };
+
   function metrics(c, n) {
     if (c.prem[L] == null) return null;
     // 剛掛牌不滿 n 天的，從掛牌第一天開始算；只有今天一天就沒有變化可算
@@ -204,6 +211,7 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
       newDays: first > 0 && L - first < 10 ? L - first + 1 : null,
       dPx: span ? (c.px[L] / c.px[i0] - 1) * 100 : null, dRef: span ? (c.ref[L] / c.ref[i0] - 1) * 100 : null,
       convDays: c.convDays, name: c.name,
+      mktCost: mkt(c).cost, dMkt: (c.ref[L] / mkt(c).cost - 1) * 100, kind: mkt(c).kind, est: mkt(c).est,
       aucCost: c.auc ? c.auc.avg : null, dAuc: c.auc ? (c.ref[L] / c.auc.avg - 1) * 100 : null,
       d6Cost: c.d6 ? c.d6.open : null, dD6: c.d6 ? (c.ref[L] / c.d6.open - 1) * 100 : null,
       d6Prem: c.d6 && c.d6.prem != null ? c.d6.prem : null,
@@ -214,12 +222,14 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
   }
   // 「回到成本」分頁用哪一種成本：競拍均價，或 CBAS 拆解成本（掛牌第 6 日開盤價）
   const base = () => $('f-base').value;
-  const dKey = () => base() === 'd6' ? 'dD6' : 'dAuc';
-  const baseName = () => base() === 'd6' ? '拆解成本' : '競拍均價';
+  const dKey = () => base() === 'd6' ? 'dD6' : base() === 'mkt' ? 'dMkt' : 'dAuc';
+  const baseName = () => base() === 'd6' ? '拆解成本' : base() === 'mkt' ? '市場成本' : '競拍均價';
 
   const costCols = [
     { k: 'name', t: 'CB' },
     { k: 'ref', t: 'CB 價' },
+    { k: 'mktCost', t: '市場成本' },
+    { k: 'dMkt', t: '距市場成本 %' },
     { k: 'aucCost', t: '競拍均價' },
     { k: 'dAuc', t: '距競拍 %' },
     { k: 'd6Cost', t: '拆解成本' },
@@ -304,6 +314,8 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
       if (state.view === 'cost') return `<tr data-id="${m.c.id}" class="${m.c.id === state.sel ? 'sel' : ''}">
         <td>${m.c.name}<span class="id">${m.c.id}</span>${m.newDays ? ` <span class="chip new">掛牌第 ${m.newDays} 天</span>` : ''}</td>
         <td class="num"><b>${f2(m.ref)}</b></td>
+        <td class="num">${f2(m.mktCost)}${m.est ? '*' : ''}<span class="id">${m.kind}</span></td>
+        <td class="num">${dk === 'dMkt' ? bar(m.dMkt) : ''}${sign(m.dMkt)}%</td>
         <td class="num">${f2(m.aucCost)}</td>
         <td class="num">${dk === 'dAuc' ? bar(m.dAuc) : ''}${m.dAuc == null ? '–' : sign(m.dAuc) + '%'}</td>
         <td class="num">${f2(m.d6Cost)}</td>
@@ -333,14 +345,14 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
 
   function renderTiles(rs) {
     if (state.view === 'cost') {
-      const costOf = (c) => base() === 'd6' ? (c.d6 && c.d6.open) : (c.auc && c.auc.avg);
+      const costOf = (c) => base() === 'd6' ? (c.d6 && c.d6.open) : base() === 'mkt' ? mkt(c).cost : (c.auc && c.auc.avg);
       const all = D.cbs.filter(costOf).map((c) => ({ c, d: (c.ref[L] / costOf(c) - 1) * 100 }));
       const near = all.filter((x) => x.d >= -5 && x.d <= 3);
       const closest = rs.slice().sort((a, b) => Math.abs(a[dKey()]) - Math.abs(b[dKey()]))[0];
       $('tiles').innerHTML = [
         ['符合篩選', rs.length, '檔 CB'],
-        [base() === 'd6' ? '有拆解成本' : '有競拍成本', all.length,
-          base() === 'd6' ? `全市場 ${D.cbs.length} 檔，含詢圈` : `全市場 ${D.cbs.length} 檔，其餘為詢圈`],
+        [base() === 'd6' ? '有拆解成本' : base() === 'mkt' ? '全市場' : '有競拍成本', all.length,
+          base() === 'd6' ? `全市場 ${D.cbs.length} 檔，含詢圈` : base() === 'mkt' ? `競拍 ${D.cbs.filter((c) => c.auc).length}・詢圈 ${D.cbs.filter((c) => !c.auc).length}（詢圈 * = 發行價以 100 估）` : `全市場 ${D.cbs.length} 檔，其餘為詢圈`],
         [`低於${baseName()}`, all.filter((x) => x.d < 0).length, '檔（全市場，不含成交量篩選）'],
         ['成本附近 −5% ～ +3%', near.length, `其中低於成本 ${near.filter((x) => x.d < 0).length} 檔`],
         [`最貼近${baseName()}`, closest ? sign(closest[dKey()]) + '%' : '–', closest ? closest.c.name : ''],
@@ -441,7 +453,7 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
       const rel = (d, name, v) => `${d < 0 ? '比' + name + '低' : '比' + name + '高'} <b class="num">${Math.abs(d).toFixed(1)}%</b>（${f2(v)}）`;
       const parts = [];
       if (a) parts.push(rel(m.dAuc, '競拍均價', a.avg) + (m.dLow < 0 ? `，也低於最低得標價 ${f2(a.low)}` : ''));
-      else parts.push('詢圈發行，沒有競拍均價');
+      else parts.push(`詢圈發行，市場成本以發行價 ${f2(mkt(c).cost)}${mkt(c).est ? '（估）' : ''} 計，${m.dMkt < 0 ? '低' : '高'} ${Math.abs(m.dMkt).toFixed(1)}%`);
       if (d6) parts.push(rel(m.dD6, 'CBAS 拆解成本', d6.open));
       const costVerdict = `<div class="verdict">CB 現價 <b class="num">${f2(c.ref[L])}</b>：${parts.join('；')}。近 ${N()} 個交易日 CB ${sign(m.dRef)}%。</div>`;
       verdict = state.view === 'cost' ? costVerdict + verdict : verdict + costVerdict;
@@ -485,7 +497,7 @@ footer { padding: 0 24px 24px; color: var(--text-3); font-size: 12px; }
       { name: 'CB 價', v: c.ref, color: 'var(--s1)', fmt: (v) => v.toFixed(1) },
       { name: '平價', v: c.par, color: 'var(--s2)', fmt: (v) => v.toFixed(1) },
     ], { mark: c.convStart, label: c.name + ' CB 價與平價走勢',
-      hlines: [a && { v: a.avg, label: '競拍均價 ' + f2(a.avg) }, d6 && { v: d6.open, label: '拆解成本 ' + f2(d6.open) }],
+      hlines: [a ? { v: a.avg, label: '競拍均價 ' + f2(a.avg) } : { v: mkt(c).cost, label: '發行價' + (mkt(c).est ? '(估) ' : ' ') + f2(mkt(c).cost) }, d6 && { v: d6.open, label: '拆解成本 ' + f2(d6.open) }],
       extra: (i) => c.px[i] == null ? '' : `<div class="d">現股 ${f2(c.px[i])}</div>` });
   }
 
